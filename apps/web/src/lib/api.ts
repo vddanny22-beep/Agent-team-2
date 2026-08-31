@@ -40,17 +40,19 @@ async function refreshAccessToken(): Promise<boolean> {
   return refreshPromise;
 }
 
+export type QueryParams = Record<string, string | number | boolean | undefined | null>;
+
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
-  query?: Record<string, string | number | boolean | undefined>;
+  query?: QueryParams;
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
   const url = new URL(`${API_BASE_URL}${path}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
     }
   }
   return url.toString();
@@ -89,8 +91,8 @@ async function request<T>(path: string, options: RequestOptions = {}, isRetry = 
 }
 
 export const api = {
-  get: <T>(path: string, query?: RequestOptions["query"]) =>
-    request<T>(path, { method: "GET", query }),
+  get: <T>(path: string, query?: object) =>
+    request<T>(path, { method: "GET", query: query as QueryParams | undefined }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
