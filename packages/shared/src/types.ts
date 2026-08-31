@@ -117,3 +117,16 @@ export interface SuggestedVisit {
   postcode: string;
   reden: string;
 }
+
+/**
+ * Visit met de gegevens die een medewerker nodig heeft om het bezoek uit te voeren
+ * (klantnaam/adres/omschrijving), zodat de "mijn dag"-view geen aparte lookups nodig heeft.
+ */
+export interface VisitDetail extends Visit {
+  klantNaam: string | null;
+  adres: string | null;
+  postcode: string | null;
+  omschrijving: string | null;
+  spoedniveau: JobUrgency | null;
+  contractFrequentie: ContractFrequency | null;
+}

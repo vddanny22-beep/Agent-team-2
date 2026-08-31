@@ -4,6 +4,7 @@ import type {
   Employee as PrismaEmployee,
   Job as PrismaJob,
   PostalAreaAssignment as PrismaPostalAreaAssignment,
+  Prisma,
   Visit as PrismaVisit,
 } from "@prisma/client";
 import type {
@@ -13,6 +14,7 @@ import type {
   Job,
   PostalAreaAssignment,
   Visit,
+  VisitDetail,
 } from "@service-scheduling/shared";
 import { frequencyToNumber } from "./frequency.js";
 
@@ -110,5 +112,55 @@ export function toVisitDto(visit: PrismaVisit): Visit {
     aangemaaktDoor: visit.aangemaaktDoor,
     aangemaaktOp: visit.aangemaaktOp.toISOString(),
     gewijzigdOp: visit.gewijzigdOp.toISOString(),
+  };
+}
+
+export type VisitWithDetails = Prisma.VisitGetPayload<{
+  include: {
+    contract: { include: { customer: true } };
+    job: { include: { klant: true } };
+  };
+}>;
+
+/** Verrijkt een Visit met klant-/adres-/omschrijvingsgegevens voor de "mijn dag"-weergave. */
+export function toVisitDetailDto(visit: VisitWithDetails): VisitDetail {
+  const base = toVisitDto(visit);
+
+  if (visit.type === "contract_bezoek" && visit.contract) {
+    const customer = visit.contract.customer;
+    return {
+      ...base,
+      klantNaam: customer.naam,
+      adres: `${customer.straat} ${customer.huisnummer}, ${customer.plaats}`,
+      postcode: customer.postcode,
+      omschrijving: visit.contract.notities,
+      spoedniveau: null,
+      contractFrequentie: frequencyToNumber(visit.contract.frequentie),
+    };
+  }
+
+  if (visit.type === "job" && visit.job) {
+    const customer = visit.job.klant;
+    return {
+      ...base,
+      klantNaam: customer?.naam ?? null,
+      adres: customer
+        ? `${customer.straat} ${customer.huisnummer}, ${customer.plaats}`
+        : visit.job.adres,
+      postcode: visit.job.postcode,
+      omschrijving: visit.job.omschrijving,
+      spoedniveau: visit.job.spoedniveau,
+      contractFrequentie: null,
+    };
+  }
+
+  return {
+    ...base,
+    klantNaam: null,
+    adres: null,
+    postcode: null,
+    omschrijving: null,
+    spoedniveau: null,
+    contractFrequentie: null,
   };
 }
