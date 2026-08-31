@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+dev-dist/
+coverage/
+.env
+.env.local
+*.log
+.DS_Store
+.turbo/
+apps/web/dist/
+apps/api/dist/
+packages/shared/dist/
+apps/web/src/routeTree.gen.ts
+test-results/
+playwright-report/
+blob-report/
