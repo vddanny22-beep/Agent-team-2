@@ -7,6 +7,7 @@ import { registerCustomerRoutes } from "./modules/customers/routes.js";
 import { registerContractRoutes } from "./modules/contracts/routes.js";
 import { registerJobRoutes } from "./modules/jobs/routes.js";
 import { registerVisitRoutes } from "./modules/visits/routes.js";
+import { registerSuggestionRoutes } from "./modules/suggestions/routes.js";
 
 export interface BuildAppOptions {
   logger?: boolean | FastifyBaseLogger;
@@ -26,6 +27,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(registerContractRoutes);
   app.register(registerJobRoutes);
   app.register(registerVisitRoutes);
+  app.register(registerSuggestionRoutes);
 
   return app;
 }
