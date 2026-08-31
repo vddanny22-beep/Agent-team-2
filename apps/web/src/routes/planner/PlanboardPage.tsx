@@ -106,7 +106,7 @@ export default function PlanboardPage() {
 
         {isLoading && <p className="text-sm text-muted-foreground">Laden...</p>}
 
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {weekDays.map((day) => {
             const dayItems = visitsByDay.get(day) ?? [];
             return (

@@ -18,6 +18,7 @@ export default defineConfig({
         name: "Plaagdierbeheersing Planning",
         short_name: "Planning",
         description: "Dispatch-planningssysteem voor plaagdierbeheersing",
+        lang: "nl",
         theme_color: "#155e52",
         background_color: "#155e52",
         display: "standalone",
