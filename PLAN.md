@@ -19,7 +19,8 @@ overnemen of aanpassen.
 - Geautomatiseerde e-mail-intake / parsing / AI-extractie van jobs uit e-mail.
 - Volledige route-optimalisatie (VRP, reistijdmatrix, live navigatie).
 - Dynamisch herverdelen van postcodegebieden over medewerkers (blijft handmatig CRUD-beheer).
-- Google Calendar-sync / Google SSO (zie open aanname H) — pas na bevestiging alsnog toevoegen.
+- Google Calendar-sync (bezoeken als agenda-item) — bevestigd buiten scope v1, mogelijke latere
+  uitbreiding. Google Workspace SSO voor inloggen zit wél in v1 (zie §4, bevestigd door gebruiker).
 
 ## 2. Rollen
 
@@ -79,9 +80,14 @@ moet onderhouden, en goede offline/mobiele ervaring.
   documenten of extreme schaal.
 - **ORM: Prisma.** Type-safe queries die aansluiten op TypeScript, eenvoudige migraties,
   goed leesbaar datamodel-bestand (`schema.prisma`) dat als levende documentatie dient.
-- **Auth: JWT-gebaseerde sessie-auth**, wachtwoord + bcrypt hashing in eigen database (geen
-  externe auth-provider in v1 — zie open aanname over Google SSO). Simpel refresh-token-mechanisme
-  voor langere sessies op mobiel (medewerkers loggen niet elke dag opnieuw in).
+- **Auth: Google Workspace SSO (OAuth 2.0 "Sign in with Google"), gebonden aan het
+  bedrijfsdomein.** Bevestigd: het bedrijf gebruikt Google Workspace, dus medewerkers en planner
+  loggen in met hun bestaande Google-account — geen eigen wachtwoordbeheer/bcrypt nodig. Backend
+  verifieert het Google ID-token, geeft een eigen JWT/sessie-token uit (met `role`-claim,
+  gekoppeld aan het Employee-record via e-mailadres), en beperkt inloggen tot geverifieerde
+  accounts binnen het bedrijfsdomein (`hd`-claim-check). Simpel refresh-token-mechanisme voor
+  langere sessies op mobiel (medewerkers loggen niet elke dag opnieuw in). Google Calendar-sync
+  blijft losstaand en buiten scope v1 (zie §1).
 - **Hosting (voorstel, niet hard):** backend + Postgres op één managed platform (bv. Railway of
   Render), frontend als static PWA build (bv. Vercel/Netlify of vanaf dezelfde backend
   geserveerd). Dit is een implementatiedetail dat de Coder pragmatisch mag invullen; geen
@@ -99,9 +105,15 @@ Coder; dit is het conceptuele model.
   (boolean), aangemaakt/gewijzigd-op.
 
 ### PostalAreaAssignment (postcodegebied-toewijzing)
-- id, medewerker_id (FK Employee), postcode_prefix (bv. "3011" of "30" voor een range/prefix —
-  zie aanname over granulariteit), actief-vanaf, actief-tot (nullable, voor historiek), notitie.
-- Eén medewerker kan meerdere postcodegebieden hebben; CRUD volledig door planner beheerd.
+- id, medewerker_id (FK Employee), postcode_prefix (vrije-lengte string, bv. "3011" of "30"),
+  actief-vanaf, actief-tot (nullable, voor historiek), notitie.
+- **Prefix-lengte is bewust variabel per toewijzing** (bevestigd door gebruiker): standaard rond
+  4 cijfers, maar de planner kan per gebied fijner (bv. 1 volledige postcode) of grover (bv. 2
+  cijfers) instellen, afhankelijk van klantdichtheid/-waarde in dat gebied. Geen vaste
+  schema-restrictie op lengte — matching gebeurt op string-prefix (`startsWith`) tegen de
+  postcode van de klant/job.
+- Eén medewerker kan meerdere postcodegebieden (met verschillende prefix-lengtes) hebben; CRUD
+  volledig door planner beheerd.
 - Gebruikt als **primair signaal** voor de suggestie-heuristiek (niet als harde regel: planner
   mag altijd buiten toewijzing plannen).
 
@@ -226,9 +238,10 @@ Uit te voeren in onderstaande volgorde; elke stap moet los te committen/testen z
    Customer, Contract, Job, Visit + benodigde enums), eerste migratie, seed-script met
    realistische testdata (bv. 12 medewerkers, ~50-100 klanten/contracten met wisselende
    frequenties en achterstand, een handvol jobs) om de suggestie-heuristiek te kunnen testen.
-3. **Auth**: registratie/login-endpoints (of alleen login + door planner aangemaakte accounts —
-   zie aanname), JWT-issuing, middleware voor rolcontrole (`planner`/`medewerker`), wachtwoord-
-   hashing met bcrypt.
+3. **Auth**: Google OAuth 2.0-inlogflow ("Sign in with Google"), backend-verificatie van het
+   Google ID-token + domeincheck (`hd`-claim), koppeling aan Employee-record via e-mailadres
+   (planner maakt Employee-records vooraf aan; onbekend e-mailadres = geen toegang), eigen
+   JWT/sessie-token na verificatie, middleware voor rolcontrole (`planner`/`medewerker`).
 4. **API — CRUD-endpoints**: Employees, PostalAreaAssignments, Customers, Contracts, Jobs — met
    zod-validatie, rolgebaseerde autorisatie (planner-only voor beheer-CRUD).
 5. **API — Visit-endpoints**: aanmaken/wijzigen/verwijderen van Visits, endpoint om
@@ -265,27 +278,24 @@ Onderstaande punten zijn door de Architect ingevuld omdat de gebruiker ze niet (
 gespecificeerd. Dit moet gecontroleerd worden vóór of vroeg tijdens de bouw, aangezien sommige
 punten (met name 1 en 3) impact hebben op datamodel/architectuur.
 
-1. **Google-integratie (hoogste prioriteit om te verifiëren).** De gebruiker noemde alleen
-   "Google" als antwoord op de integratievraag. Dit plan gaat er vooralsnog vanuit dat dit
-   **geen** onderdeel is van v1-scope (zie §1, buiten scope) en behandelt het als toekomstige
-   uitbreiding. Concrete vraag terug aan de gebruiker: *Bedoelde je Google Calendar-sync voor de
-   dagplanning van medewerkers (bv. elke Visit verschijnt als agenda-item), Google Workspace SSO
-   voor inloggen, of iets anders (bv. Gmail-koppeling voor het overnemen van job-e-mails)?* Zonder
-   bevestiging wordt dit niet gebouwd in v1.
+1. **Google-integratie — BEVESTIGD.** Het bedrijf gebruikt Google Workspace. V1 gebruikt Google
+   Workspace SSO ("Sign in met Google", domeingebonden) als enige inlogmethode (zie §4, §9 stap
+   3) — geen eigen wachtwoordbeheer. Google Calendar-sync en Gmail-koppeling voor job-intake
+   blijven expliciet buiten scope v1 (zie §1 en aanname 3).
 2. **Huidige webapp — wat mankeert er precies?** De gebruiker heeft niet toegelicht wat er niet
    werkt aan de bestaande planningswebapp. Dit plan neemt aan dat het hoofdprobleem is: geen
    ondersteuning voor postcode-clustering/suggesties en geen goede bewaking van
    contractfrequentie-achterstand — vandaar de wens voor centrale suggesties (§6). Dit is een
    aanname; als de werkelijke pijnpunten anders liggen (bv. performance, UX, geen mobiele
    toegang), kan dat de prioriteiten in het stappenplan verschuiven.
-3. **Job-intake blijft handmatig in v1.** Een inkomende e-mail over een job (bv. wespennest) wordt
-   door de planner handmatig als Job aangemaakt (klant/adres/postcode/omschrijving/spoedniveau).
-   Er is geen e-mail-parsing, geen Gmail-API-koppeling, geen AI-extractie in v1. Bevestig dat dit
-   voor v1 acceptabel is.
-4. **Postcodegebied-granulariteit.** Aangenomen dat een postcodegebied-toewijzing werkt op basis
-   van een postcode-**prefix** (bv. eerste 2 of 4 cijfers), niet op individuele volledige
-   postcodes of getekende geografische polygonen. Te bevestigen: welke prefix-lengte is
-   praktisch (2 cijfers = grof, 4 cijfers = fijner, mogelijk met overlap tussen medewerkers)?
+3. **Job-intake blijft handmatig in v1 — BEVESTIGD.** Een inkomende e-mail over een job (bv.
+   wespennest) wordt door de planner handmatig als Job aangemaakt (klant/adres/postcode/
+   omschrijving/spoedniveau). Geen e-mail-parsing, geen Gmail-API-koppeling, geen AI-extractie
+   in v1.
+4. **Postcodegebied-granulariteit — BEVESTIGD.** Werkt op basis van een postcode-**prefix**
+   (string, geen polygonen). Standaard rond 4 cijfers, maar bewust **variabel per toewijzing**:
+   de planner kiest per gebied een fijnere of grovere prefix afhankelijk van klantwaarde/-dichtheid
+   in dat gebied (zie §5, PostalAreaAssignment). Geen technische restrictie op lengte nodig.
 5. **Dagdoel van 6-8 bezoeken.** Aangenomen: standaard dagdoel van **7** bezoeken/jobs per
    medewerker, instelbaar als eenvoudig getal (evt. per medewerker), niet als complex
    capaciteitsmodel (bv. geen rekening met reistijd, bezoekduur per type contract, of deeltijd-
