@@ -1,0 +1,190 @@
+// Datamodel voor het planningssysteem plaagdierbeheersing — conform §5 PLAN.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmployeeRole {
+  planner
+  medewerker
+}
+
+enum ContractFrequency {
+  F4
+  F6
+  F8
+  F12
+  F26
+  F52
+}
+
+enum ContractStatus {
+  actief
+  gepauzeerd
+  beeindigd
+}
+
+enum JobUrgency {
+  normaal
+  spoed
+  zeer_spoed
+}
+
+enum JobStatus {
+  open
+  ingepland
+  afgerond
+  geannuleerd
+}
+
+enum JobSource {
+  email
+}
+
+enum VisitType {
+  contract_bezoek
+  job
+}
+
+enum VisitStatus {
+  gepland
+  in_uitvoering
+  afgerond
+  niet_afgerond
+  geannuleerd
+}
+
+/// Medewerker (planner of buitendienst). Gekoppeld aan een Google Workspace-account via e-mail.
+model Employee {
+  id             String       @id @default(uuid())
+  naam           String
+  email          String       @unique
+  rol            EmployeeRole
+  telefoonnummer String?
+  actief         Boolean      @default(true)
+  /// Dagdoel: standaard aantal bezoeken/jobs per dag voor de suggestie-heuristiek (§6). Default 7.
+  dagdoel        Int          @default(7)
+  aangemaaktOp   DateTime     @default(now())
+  gewijzigdOp    DateTime     @updatedAt
+
+  postalAreas      PostalAreaAssignment[]
+  visits           Visit[]                @relation("VisitMedewerker")
+  jobsAangemaakt   Job[]                  @relation("JobAangemaaktDoor")
+  visitsAangemaakt Visit[]                @relation("VisitAangemaaktDoor")
+
+  @@map("employees")
+}
+
+/// Postcodegebied-toewijzing aan een medewerker. Prefix-lengte is bewust variabel (zie §5/§10.4).
+model PostalAreaAssignment {
+  id             String    @id @default(uuid())
+  medewerkerId   String
+  medewerker     Employee  @relation(fields: [medewerkerId], references: [id], onDelete: Cascade)
+  postcodePrefix String
+  actiefVanaf    DateTime  @default(now()) @db.Date
+  actiefTot      DateTime? @db.Date
+  notitie        String?
+
+  @@index([medewerkerId])
+  @@index([postcodePrefix])
+  @@map("postal_area_assignments")
+}
+
+/// Klant (bedrijf of particulier).
+model Customer {
+  id             String   @id @default(uuid())
+  naam           String
+  straat         String
+  huisnummer     String
+  postcode       String
+  plaats         String
+  contactpersoon String?
+  telefoonnummer String?
+  email          String?
+  notities       String?
+  actief         Boolean  @default(true)
+  aangemaaktOp   DateTime @default(now())
+  gewijzigdOp    DateTime @updatedAt
+
+  contracts Contract[]
+  jobs      Job[]
+
+  @@index([postcode])
+  @@map("customers")
+}
+
+/// Doorlopend onderhoudscontract met een vaste bezoekfrequentie.
+model Contract {
+  id                     String            @id @default(uuid())
+  customerId             String
+  customer               Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  frequentie             ContractFrequency
+  startdatum             DateTime          @db.Date
+  einddatum              DateTime?         @db.Date
+  status                 ContractStatus    @default(actief)
+  /// Cache-veld: datum van laatst afgeronde bezoek, bijgewerkt bij afronden.
+  laatsteBezoekDatum     DateTime?         @db.Date
+  /// Afgeleid veld: laatsteBezoekDatum + interval uit frequentie (of startdatum als nog geen bezoek).
+  volgendeVerwachteDatum DateTime?         @db.Date
+  notities               String?
+  aangemaaktOp           DateTime          @default(now())
+  gewijzigdOp            DateTime          @updatedAt
+
+  visits Visit[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("contracts")
+}
+
+/// Losse opdracht (bv. wespennest), evt. zonder bestaande klant (zie §10.6).
+model Job {
+  id                String     @id @default(uuid())
+  klantId           String?
+  klant             Customer?  @relation(fields: [klantId], references: [id], onDelete: SetNull)
+  adres             String?
+  postcode          String?
+  omschrijving      String
+  spoedniveau       JobUrgency @default(normaal)
+  status            JobStatus  @default(open)
+  bron              JobSource  @default(email)
+  aangemaaktDoor    String
+  aangemaaktDoorRel Employee   @relation("JobAangemaaktDoor", fields: [aangemaaktDoor], references: [id])
+  aangemaaktOp      DateTime   @default(now())
+
+  visit Visit?
+
+  @@index([klantId])
+  @@index([status])
+  @@index([postcode])
+  @@map("jobs")
+}
+
+/// Geplande uitvoering van óf een contractbezoek óf een job, op een dag bij een medewerker.
+model Visit {
+  id                String      @id @default(uuid())
+  type              VisitType
+  contractId        String?
+  contract          Contract?   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  jobId             String?     @unique
+  job               Job?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  medewerkerId      String
+  medewerker        Employee    @relation("VisitMedewerker", fields: [medewerkerId], references: [id], onDelete: Cascade)
+  geplandeDatum     DateTime    @db.Date
+  volgordePositie   Int
+  status            VisitStatus @default(gepland)
+  redenNietAfgerond String?
+  aangemaaktDoor    String
+  aangemaaktDoorRel Employee    @relation("VisitAangemaaktDoor", fields: [aangemaaktDoor], references: [id])
+  aangemaaktOp      DateTime    @default(now())
+  gewijzigdOp       DateTime    @updatedAt
+
+  @@index([medewerkerId, geplandeDatum])
+  @@index([contractId])
+  @@map("visits")
+}

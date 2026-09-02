@@ -1,0 +1,10 @@
+dist
+build
+node_modules
+coverage
+dev-dist
+.turbo
+pnpm-lock.yaml
+package-lock.json
+apps/web/src/routeTree.gen.ts
+PLAN.md
