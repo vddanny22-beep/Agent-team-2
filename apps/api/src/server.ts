@@ -1,3 +1,7 @@
+// Laadt apps/api/.env in process.env (overschrijft nooit al aanwezige env-vars, bv. van
+// Playwright's webServer-config of een echte deploy-omgeving). Alleen nodig voor het
+// server-entrypoint; testbestanden krijgen hun env via vitest.config.ts.
+import "dotenv/config";
 import { buildApp } from "./app.js";
 
 const app = buildApp();

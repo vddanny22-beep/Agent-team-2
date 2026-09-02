@@ -82,9 +82,9 @@ export default function SuggestionsPage() {
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="grid gap-1.5">
-            <Label>Medewerker</Label>
+            <Label htmlFor="suggesties-medewerker">Medewerker</Label>
             <Select value={activeMedewerkerId} onValueChange={setMedewerkerId}>
-              <SelectTrigger className="w-56">
+              <SelectTrigger id="suggesties-medewerker" className="w-56">
                 <SelectValue placeholder="Kies medewerker" />
               </SelectTrigger>
               <SelectContent>
@@ -135,9 +135,9 @@ export default function SuggestionsPage() {
                   <p className="font-medium">
                     {index + 1}. {item.klantNaam ?? "Onbekende klant"}
                   </p>
-                  <p className="text-sm text-muted-foreground">
-                    {item.adres ?? item.postcode} — {item.reden}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{item.adres ?? item.postcode}</p>
+                  {item.omschrijving && <p className="text-sm">{item.omschrijving}</p>}
+                  <p className="text-sm text-muted-foreground italic">{item.reden}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{item.type === "job" ? "Job" : "Contractbezoek"}</Badge>

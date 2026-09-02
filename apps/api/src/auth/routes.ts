@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { env } from "../config/env.js";
 import { prisma } from "../db.js";
 import { toEmployeeDto } from "../lib/dto.js";
 import { verifyGoogleIdToken } from "./google.js";
@@ -18,6 +19,10 @@ const googleLoginSchema = z.object({
 
 const refreshSchema = z.object({
   refreshToken: z.string().min(1, "refreshToken is verplicht"),
+});
+
+const testLoginSchema = z.object({
+  email: z.email(),
 });
 
 async function issueSession(employee: {
@@ -83,6 +88,30 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     }
     return reply.send({ employee: toEmployeeDto(employee) });
   });
+
+  // Alleen geregistreerd als E2E_TEST_LOGIN=true én NODE_ENV !== "production" (zie config/env.ts).
+  // Slaat de Google-verificatie over zodat Playwright-smoketests kunnen inloggen zonder echte
+  // Google-credentials. Bestaat in productiebuilds simpelweg niet als route.
+  if (env.e2eTestLoginEnabled) {
+    app.post("/auth/test-login", async (request, reply) => {
+      const parsed = testLoginSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Ongeldige aanvraag", details: parsed.error.issues });
+      }
+
+      const employee = await prisma.employee.findUnique({ where: { email: parsed.data.email } });
+      if (!employee || !employee.actief) {
+        return reply.code(403).send({ error: "Geen medewerker-account bekend voor dit e-mailadres" });
+      }
+
+      try {
+        const { accessToken, refreshToken } = await issueSession(employee);
+        return reply.send({ accessToken, refreshToken, employee: toEmployeeDto(employee) });
+      } catch (err) {
+        return handleAuthError(err, reply);
+      }
+    });
+  }
 }
 
 function handleAuthError(err: unknown, reply: import("fastify").FastifyReply) {

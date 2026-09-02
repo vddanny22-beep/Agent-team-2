@@ -129,9 +129,9 @@ function NewJobDialog() {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label>Spoedniveau</Label>
+            <Label htmlFor="spoedniveau">Spoedniveau</Label>
             <Select value={spoedniveau} onValueChange={(v) => setSpoedniveau(v as JobUrgency)}>
-              <SelectTrigger>
+              <SelectTrigger id="spoedniveau">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

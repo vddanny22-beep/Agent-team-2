@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 export interface SuggestedVisitDetail extends SuggestedVisit {
   klantNaam: string | null;
   adres: string | null;
+  omschrijving: string | null;
 }
 
 export interface SuggestionsResult {

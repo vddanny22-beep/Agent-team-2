@@ -5,6 +5,9 @@ import { suggestDailySchedule } from "../../suggestions/suggestDailySchedule.js"
 export interface SuggestedVisitDetail extends SuggestedVisit {
   klantNaam: string | null;
   adres: string | null;
+  /** Jobomschrijving, of contract-notities/type-behandeling — zie §7 PLAN.md (planner moet
+   * kunnen zien wát er wordt voorgesteld, niet alleen de reden/prioriteit). */
+  omschrijving: string | null;
 }
 
 export interface SuggestionsResult {
@@ -96,6 +99,7 @@ export async function buildSuggestions(
         ...suggestion,
         klantNaam: customer?.naam ?? null,
         adres: customer ? `${customer.straat} ${customer.huisnummer}, ${customer.plaats}` : null,
+        omschrijving: contract?.notities ?? null,
       };
     }
     if (suggestion.type === "job" && suggestion.jobId) {
@@ -107,9 +111,10 @@ export async function buildSuggestions(
         adres: customer
           ? `${customer.straat} ${customer.huisnummer}, ${customer.plaats}`
           : (job?.adres ?? null),
+        omschrijving: job?.omschrijving ?? null,
       };
     }
-    return { ...suggestion, klantNaam: null, adres: null };
+    return { ...suggestion, klantNaam: null, adres: null, omschrijving: null };
   });
 
   return {
